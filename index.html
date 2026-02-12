@@ -1,1 +1,113 @@
-<!-- Код фронтенда... (как в ответе) -->
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Label Generator</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        body {
+            font-family: sans-serif;
+            background: var(--tg-theme-bg-color);
+            color: var(--tg-theme-text-color);
+            padding: 15px;
+        }
+        input, select {
+            width: 100%;
+            padding: 10px;
+            margin: 5px 0 15px;
+            border-radius: 8px;
+            border: 1px solid #ccc;
+            box-sizing: border-box;
+        }
+        label {
+            font-size: 12px;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+
+<label>Размер</label>
+<select id="size">
+    <option value="WB">58x40 (WB)</option>
+    <option value="Ozon">75x120 (Ozon)</option>
+</select>
+
+<input type="text" id="name" placeholder="Название" required>
+<input type="text" id="brand" placeholder="Бренд" required>
+<input type="text" id="article" placeholder="Артикул" required>
+<input type="text" id="composition" placeholder="Состав">
+<input type="text" id="size_color" placeholder="Размер и Цвет">
+<input type="text" id="provider" placeholder="Поставщик">
+<input type="text" id="country" placeholder="Страна">
+<input type="text" id="ean" placeholder="EAN-13 (12 или 13 цифр)" maxlength="13">
+
+<label>Файл (XLSX, CSV, TXT)</label>
+<input type="file" id="file" accept=".xlsx, .csv, .txt" required>
+
+<script>
+const tg = window.Telegram.WebApp;
+tg.expand();
+
+tg.MainButton.setText("СФОРМИРОВАТЬ PDF").disable().show();
+
+document.getElementById("file").addEventListener("change", (e) => {
+    if (e.target.files.length > 0) {
+        tg.MainButton.enable();
+    } else {
+        tg.MainButton.disable();
+    }
+});
+
+tg.MainButton.onClick(async () => {
+    const fileInput = document.getElementById('file');
+    if (!fileInput.files[0]) return tg.showAlert("Загрузите файл!");
+
+    const ean = document.getElementById('ean').value.trim();
+    if (ean && (ean.length < 12 || ean.length > 13)) {
+        return tg.showAlert("EAN должен содержать 12 или 13 цифр");
+    }
+
+    tg.MainButton.showProgress();
+
+    try {
+        const formData = new FormData();
+        formData.append('initData', tg.initData);
+        formData.append('file', fileInput.files[0]);
+        formData.append('label_data', JSON.stringify({
+            size_type: document.getElementById('size').value,
+            name: document.getElementById('name').value,
+            brand: document.getElementById('brand').value,
+            article: document.getElementById('article').value,
+            composition: document.getElementById('composition').value,
+            size_color: document.getElementById('size_color').value,
+            provider: document.getElementById('provider').value,
+            country: document.getElementById('country').value,
+            ean: ean
+        }));
+
+        const response = await fetch('/api/generate', {
+            method: 'POST',
+            body: formData
+        });
+
+        const result = await response.json();
+
+        if (!response.ok) {
+            throw new Error(result.error || "Ошибка генерации");
+        }
+
+        tg.MainButton.hideProgress();
+        tg.showAlert("PDF отправлен в чат!");
+        tg.close();
+
+    } catch (err) {
+        tg.MainButton.hideProgress();
+        tg.showAlert(err.message);
+    }
+});
+</script>
+
+</body>
+</html>
